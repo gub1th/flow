@@ -1,9 +1,9 @@
 import { format } from 'date-fns'
-import { Archive, Brain, Calendar, History, Layers, Plus, Save, Sparkles, Target } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Archive, Brain, Calendar, History, Layers, Plus, Sparkles, Target, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from './components/ui/button'
 import { Card } from './components/ui/card'
-import { Textarea } from './components/ui/textarea'
 
 interface Dump {
   id: string
@@ -36,8 +36,78 @@ function SectionHeader({ icon: Icon, title, description }: { icon: React.Element
   )
 }
 
+function FocusMode({ onClose, onSave }: { onClose: () => void, onSave: (text: string) => void }) {
+  const [input, setInput] = useState('')
+
+  const handleSubmit = () => {
+    if (input.trim()) {
+      onSave(input)
+      setInput('')
+      onClose()
+    }
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-6"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.95, opacity: 0 }}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-2xl p-8 max-w-2xl w-full max-h-[80vh] overflow-y-auto"
+      >
+        <div className="flex justify-between items-center mb-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-lg flex items-center justify-center">
+              <Brain size={24} />
+            </div>
+            <h2 className="text-2xl font-light text-slate-800">What's on your mind?</h2>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <textarea
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+              handleSubmit()
+            }
+          }}
+          placeholder="Start typing..."
+          autoFocus
+          className="w-full h-48 text-lg text-slate-800 placeholder:text-slate-400 border-none outline-none resize-none bg-transparent leading-relaxed"
+        />
+
+        <div className="flex justify-between items-center mt-6">
+          <p className="text-sm text-slate-400">
+            {input ? 'Press Cmd+Enter to save' : 'Everything else is hidden so you can focus'}
+          </p>
+          <Button
+            onClick={handleSubmit}
+            disabled={!input.trim()}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl font-medium shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Save Thought
+          </Button>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
 function App() {
-  const [dumpText, setDumpText] = useState('')
   const [dumps, setDumps] = useState<Dump[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
   const [backlogGoals, setBacklogGoals] = useState<Goal[]>([])
@@ -45,9 +115,10 @@ function App() {
     goal_title: string
     reason: string
   }>(null)
+  const [showFocusMode, setShowFocusMode] = useState(false)
 
-  const handleSave = async () => {
-    if (!dumpText.trim()) return
+  const handleSave = async (text: string) => {
+    if (!text.trim()) return
     
     try {
       const dumpResponse = await fetch('http://localhost:8000/dumps', {
@@ -55,7 +126,7 @@ function App() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ text: dumpText }),
+        body: JSON.stringify({ text }),
       })
       
       if (!dumpResponse.ok) {
@@ -69,7 +140,7 @@ function App() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ dump_text: dumpText }),
+        body: JSON.stringify({ dump_text: text }),
       })
       
       if (suggestResponse.ok) {
@@ -81,12 +152,11 @@ function App() {
       
       const newDump: Dump = {
         id: savedDump.id,
-        text: dumpText,
+        text,
         timestamp: savedDump.created_at
       }
       
       setDumps([newDump, ...dumps])
-      setDumpText('')
       
       loadGoals()
       
@@ -94,12 +164,11 @@ function App() {
       console.error('Error saving dump:', error)
       const newDump: Dump = {
         id: Date.now().toString(),
-        text: dumpText,
+        text,
         timestamp: new Date().toISOString()
       }
       
       setDumps([newDump, ...dumps])
-      setDumpText('')
       
       setCurrentSuggestion({
         goal_title: "Improve public speaking skills",
@@ -223,61 +292,15 @@ function App() {
             </div>
             <h1 className="font-bold text-lg tracking-tight">Flow</h1>
           </div>
-          <div className="text-sm text-slate-500">
-            {format(new Date(), "EEEE, MMMM do")}
+          <div className="flex items-center gap-4">
+            <div className="text-sm text-slate-500">
+              {format(new Date(), "EEEE, MMMM do")}
+            </div>
           </div>
         </div>
       </header>
 
       <main className="max-w-3xl mx-auto px-6 py-10 space-y-10">
-        
-        {/* Thought Dump Section */}
-        <section>
-          <SectionHeader 
-            icon={Brain} 
-            title="Thought Dump" 
-            description="Pour your raw thoughts here. No filtering, no judgment." 
-          />
-          <Card className="p-1">
-            <Textarea
-              value={dumpText}
-              onChange={(e) => setDumpText(e.target.value)}
-              placeholder="Dump your thoughts here..."
-              className="min-h-[180px] p-5 text-lg placeholder:text-slate-400 border-none outline-none resize-none bg-transparent"
-            />
-            <div className="bg-slate-50 border-t border-slate-100 p-3 flex justify-end">
-              <Button
-                onClick={handleSave}
-                disabled={!dumpText.trim()}
-                className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-medium transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-sm hover:shadow-md active:scale-95"
-              >
-                <Save size={18} />
-                Save Dump
-              </Button>
-            </div>
-          </Card>
-        </section>
-
-        {currentSuggestion && (
-          <Card className="border-green-200 bg-green-50 p-6">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="p-2 bg-green-100 text-green-600 rounded-lg">
-                <Target size={20} />
-              </div>
-              <h3 className="text-lg font-bold text-green-800">Suggested Goal</h3>
-            </div>
-            <h4 className="font-semibold text-lg text-slate-800 mb-2">{currentSuggestion.goal_title}</h4>
-            <p className="text-sm text-slate-600 mb-4">{currentSuggestion.reason}</p>
-            <div className="flex gap-2">
-              <Button onClick={handleAcceptSuggestion} className="bg-green-600 hover:bg-green-700">
-                Accept
-              </Button>
-              <Button onClick={handleDenySuggestion} variant="outline">
-                Deny
-              </Button>
-            </div>
-          </Card>
-        )}
 
         {/* Backlog Section */}
         <section>
@@ -398,6 +421,52 @@ function App() {
         </section>
 
       </main>
+
+      {/* Floating Capture Button */}
+      <button
+        onClick={() => setShowFocusMode(true)}
+        className="fixed bottom-8 right-8 w-14 h-14 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full shadow-lg hover:shadow-xl transition-all flex items-center justify-center group z-40"
+      >
+        <Plus size={24} className="group-hover:rotate-90 transition-transform" />
+      </button>
+
+      {/* Focus Mode Overlay */}
+      <AnimatePresence>
+        {showFocusMode && (
+          <FocusMode onClose={() => setShowFocusMode(false)} onSave={handleSave} />
+        )}
+      </AnimatePresence>
+
+      {/* Suggestion Card */}
+      <AnimatePresence>
+        {currentSuggestion && !showFocusMode && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="fixed bottom-24 left-1/2 transform -translate-x-1/2 z-30"
+          >
+            <Card className="border-green-200 bg-green-50 p-6 max-w-md mx-auto shadow-lg">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="p-2 bg-green-100 text-green-600 rounded-lg">
+                  <Target size={20} />
+                </div>
+                <h3 className="text-lg font-bold text-green-800">Suggested Goal</h3>
+              </div>
+              <h4 className="font-semibold text-lg text-slate-800 mb-2">{currentSuggestion.goal_title}</h4>
+              <p className="text-sm text-slate-600 mb-4">{currentSuggestion.reason}</p>
+              <div className="flex gap-2">
+                <Button onClick={handleAcceptSuggestion} className="bg-green-600 hover:bg-green-700">
+                  Accept
+                </Button>
+                <Button onClick={handleDenySuggestion} variant="outline">
+                  Deny
+                </Button>
+              </div>
+            </Card>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
