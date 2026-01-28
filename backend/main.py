@@ -1,0 +1,199 @@
+import json
+import os
+from typing import List, Optional
+
+import httpx
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+from supabase import Client, create_client
+
+# Load environment variables
+load_dotenv()
+
+app = FastAPI()
+
+# Allow frontend to connect
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Initialize Supabase
+supabase_url = os.getenv("SUPABASE_URL")
+supabase_key = os.getenv("SUPABASE_KEY")
+openai_api_key = os.getenv("OPENAI_API_KEY")
+
+if not supabase_url or not supabase_key:
+    raise Exception("SUPABASE_URL and SUPABASE_KEY must be set")
+
+supabase: Client = create_client(supabase_url, supabase_key)
+
+
+# Pydantic models
+class DumpCreate(BaseModel):
+    text: str
+
+
+class DumpResponse(BaseModel):
+    id: str
+    text: str
+    created_at: str
+    suggestion_generated: bool
+
+
+class SuggestionRequest(BaseModel):
+    dump_text: str
+
+
+class SuggestionResponse(BaseModel):
+    goal_title: Optional[str]
+    reason: str
+
+
+class GoalCreate(BaseModel):
+    title: str
+    source_dump_id: Optional[str] = None
+
+
+class GoalResponse(BaseModel):
+    id: str
+    title: str
+    created_at: str
+    status: str
+
+
+@app.get("/")
+def read_root():
+    return {"status": "ok"}
+
+
+@app.post("/dumps", response_model=DumpResponse)
+async def create_dump(dump: DumpCreate):
+    try:
+        result = (
+            supabase.table("dumps")
+            .insert({"text": dump.text, "suggestion_generated": False})
+            .execute()
+        )
+
+        if not result.data:
+            raise HTTPException(status_code=500, detail="Failed to create dump")
+
+        return result.data[0]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/dumps", response_model=List[DumpResponse])
+async def get_dumps(limit: int = 10):
+    try:
+        result = (
+            supabase.table("dumps")
+            .select("*")
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        return result.data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/suggest", response_model=SuggestionResponse)
+async def suggest_goal(request: SuggestionRequest):
+    if not openai_api_key:
+        # Return dummy suggestion for testing
+        return SuggestionResponse(
+            goal_title="Improve public speaking skills"
+            if "speaking" in request.dump_text.lower()
+            else None,
+            reason="User expresses interest in self-improvement.",
+        )
+
+    prompt = f"""You are helping the user turn raw, stream-of-consciousness thoughts into clear, actionable goals.
+
+Raw thought just saved:
+"{request.dump_text}"
+
+Suggest AT MOST ONE concise goal title (10 words max) if the thought strongly implies something the user wants to pursue or improve.
+
+If nothing meaningful or actionable, return empty object.
+
+Output JSON only, no other text:
+{{
+  "goal_title": "string or null",
+  "reason": "one short sentence explaining why this goal fits (or why none)"
+}}"""
+
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {openai_api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "gpt-3.5-turbo",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "temperature": 0.3,
+                },
+            )
+
+            if response.status_code != 200:
+                raise HTTPException(status_code=500, detail="AI service unavailable")
+
+            content = response.json()["choices"][0]["message"]["content"]
+            suggestion_data = json.loads(content)
+
+            return SuggestionResponse(**suggestion_data)
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/goals", response_model=GoalResponse)
+async def create_goal(goal: GoalCreate):
+    try:
+        result = (
+            supabase.table("goals")
+            .insert(
+                {
+                    "title": goal.title,
+                    "status": "active",
+                    "source_dump_id": goal.source_dump_id,
+                }
+            )
+            .execute()
+        )
+
+        if not result.data:
+            raise HTTPException(status_code=500, detail="Failed to create goal")
+
+        return result.data[0]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/goals", response_model=List[GoalResponse])
+async def get_goals(status: Optional[str] = "active"):
+    try:
+        query = supabase.table("goals").select("*").order("created_at", desc=True)
+        if status:
+            query = query.eq("status", status)
+        result = query.execute()
+        return result.data
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8000)
