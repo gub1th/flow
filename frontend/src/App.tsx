@@ -36,6 +36,19 @@ function SectionHeader({ icon: Icon, title, description }: { icon: React.Element
   )
 }
 
+function formatDate(dateString: string, formatString: string = "MMM d, yyyy"): string {
+  try {
+    const date = new Date(dateString)
+    // Check if the date is valid
+    if (isNaN(date.getTime())) {
+      return "Invalid date"
+    }
+    return format(date, formatString)
+  } catch {
+    return "Invalid date"
+  }
+}
+
 function FocusMode({ onClose, onSave }: { onClose: () => void, onSave: (text: string) => void }) {
   const [input, setInput] = useState('')
 
@@ -313,25 +326,19 @@ function App() {
             {backlogGoals.length > 0 ? (
               backlogGoals.map(goal => (
                 <Card key={goal.id} className="p-5 flex items-start justify-between group hover:border-indigo-200 transition-colors">
-                  <div>
+                  <div className="flex-1">
                     <h3 className="font-semibold text-slate-800 mb-1">{goal.title}</h3>
                     <div className="flex items-center gap-2 text-xs text-slate-500">
                         <Calendar size={14} />
-                        <span>
-                          {(() => {
-                            try {
-                              return `Added ${format(new Date(goal.created_at), "MMM d, yyyy")}`
-                            } catch {
-                              return `Added ${new Date(goal.created_at).toLocaleDateString()}`
-                            }
-                          })()}
+                        <span className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-md">
+                          Added {formatDate(goal.created_at)}
                         </span>
                     </div>
                   </div>
                   <Button 
                     size="sm"
                     onClick={() => handleActivateGoal(goal.id)}
-                    className="text-slate-400 hover:text-indigo-600 transition-colors opacity-0 group-hover:opacity-100 p-2"
+                    className="text-slate-400 hover:text-indigo-600 transition-colors opacity-0 group-hover:opacity-100 p-2 self-center"
                   >
                     <Plus size={20} />
                   </Button>
@@ -354,29 +361,22 @@ function App() {
           />
           <div className="space-y-4">
             {goals.map(goal => (
-              <Card key={goal.id} className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-4 border-l-indigo-500">
-                <div>
-                  <h3 className="font-bold text-lg text-slate-900 mb-1">{goal.title}</h3>
-                  <div className="flex items-center gap-4 text-sm text-slate-500">
-                    <span className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-md">
-                        <Calendar size={14} />
-                        {(() => {
-                          try {
-                            return `Started ${format(new Date(goal.created_at), "MMM d, yyyy")}`
-                          } catch {
-                            return `Started ${new Date(goal.created_at).toLocaleDateString()}`
-                          }
-                        })()}
-                    </span>
+              <Card key={goal.id} className="p-5 flex items-start justify-between group hover:border-indigo-200 transition-colors">
+                <div className="flex-1">
+                  <h3 className="font-semibold text-slate-800 mb-1">{goal.title}</h3>
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                      <Calendar size={14} />
+                      <span className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-md">
+                        Started {formatDate(goal.created_at)}
+                      </span>
                   </div>
                 </div>
                 <Button 
                   onClick={() => handleArchiveGoal(goal.id)}
                   variant="outline"
-                  className="flex items-center gap-2"
+                  className="text-slate-400 hover:text-indigo-600 transition-colors opacity-0 group-hover:opacity-100 p-2 self-center"
                 >
-                  <Archive size={16} />
-                  Archive
+                  <Archive size={20} />
                 </Button>
               </Card>
             ))}
@@ -397,24 +397,21 @@ function App() {
           />
           <div className="space-y-4">
             {dumps.map(dump => (
-              <Card key={dump.id} className="p-5 hover:bg-slate-50/50 transition-colors">
-                <p className="text-slate-800 leading-relaxed mb-3 whitespace-pre-wrap">{dump.text}</p>
-                <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
-                    <span>
-                      {(() => {
-                        try {
-                          return format(new Date(dump.timestamp), "h:mm a · MMM d, yyyy")
-                        } catch {
-                          return new Date(dump.timestamp).toLocaleString()
-                        }
-                      })()}
-                    </span>
+              <Card key={dump.id} className="p-5 hover:border-indigo-200 transition-colors">
+                <div>
+                  <h3 className="font-semibold text-slate-800 mb-1 leading-relaxed whitespace-pre-wrap">{dump.text}</h3>
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                      <Calendar size={14} />
+                      <span className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-md">
+                        {formatDate(dump.timestamp, "h:mm a · MMM d, yyyy")}
+                      </span>
+                  </div>
                 </div>
               </Card>
             ))}
              {dumps.length === 0 && (
-                 <div className="text-center p-8 text-slate-400">
-                    No thoughts recorded yet.
+                 <div className="border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center">
+                    <p className="text-slate-500">No thoughts recorded yet</p>
                  </div>
             )}
           </div>

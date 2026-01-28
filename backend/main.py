@@ -115,19 +115,45 @@ async def suggest_goal(request: SuggestionRequest):
             reason="User expresses interest in self-improvement.",
         )
 
-    prompt = f"""You are helping the user turn raw, stream-of-consciousness thoughts into clear, actionable goals.
+    prompt = f"""You are helping the user turn raw, stream-of-consciousness thoughts into clear but general, motivating goal titles for their personal productivity app called Flow.
 
             Raw thought just saved:
             "{request.dump_text}"
 
-            Suggest AT MOST ONE concise goal title (10 words max) if the thought strongly implies something the user wants to pursue or improve.
+            Always suggest EXACTLY ONE concise goal title (8 words max), even if the thought is vague or indirect. Infer the most plausible goal-like intention if needed.
 
-            If nothing meaningful or actionable, return empty object.
+            Guidelines for titles:
+            - Start with a strong action verb when possible (Build, Learn, Improve, Make, Get, etc.)
+            - Keep it general, high-level, and inspiring — avoid specific metrics, times, or details unless they're explicitly in the raw thought
+            - Phrase it as a positive commitment or outcome the user seems to want
+            - If the thought is extremely off-topic (pure emotion without direction, random note, question with no implied want), return an empty object instead
 
-            Output JSON only, no other text:
+            Good examples:
+            Raw: "I should really start exercising more"
+            → {{"goal_title": "Get in better shape"}}
+
+            Raw: "Wish I could play guitar someday"
+            → {{"goal_title": "Learn guitar"}}
+
+            Raw: "App looks ugly, make it nicer"
+            → {{"goal_title": "Make Flow beautiful"}}
+
+            Raw: "finish this damn app already"
+            → {{"goal_title": "Complete Flow app"}}
+
+            Raw: "Work sucks today"
+            → {{"goal_title": "Improve work satisfaction"}}
+
+            Raw: "What's the weather like?"
+            → {{}}
+
+            Raw: "Just ate pizza lol"
+            → {{}}
+
+            Output ONLY valid JSON — no other text. Use empty object {{}} when no goal can reasonably be inferred.
             {{
-            "goal_title": "string or null",
-            "reason": "one short sentence explaining why this goal fits (or why none)"
+            "goal_title": "string",
+            "reason": "one short sentence explaining the goal (or why empty)"
             }}"""
 
     try:
