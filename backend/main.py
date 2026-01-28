@@ -117,18 +117,18 @@ async def suggest_goal(request: SuggestionRequest):
 
     prompt = f"""You are helping the user turn raw, stream-of-consciousness thoughts into clear, actionable goals.
 
-Raw thought just saved:
-"{request.dump_text}"
+            Raw thought just saved:
+            "{request.dump_text}"
 
-Suggest AT MOST ONE concise goal title (10 words max) if the thought strongly implies something the user wants to pursue or improve.
+            Suggest AT MOST ONE concise goal title (10 words max) if the thought strongly implies something the user wants to pursue or improve.
 
-If nothing meaningful or actionable, return empty object.
+            If nothing meaningful or actionable, return empty object.
 
-Output JSON only, no other text:
-{{
-  "goal_title": "string or null",
-  "reason": "one short sentence explaining why this goal fits (or why none)"
-}}"""
+            Output JSON only, no other text:
+            {{
+            "goal_title": "string or null",
+            "reason": "one short sentence explaining why this goal fits (or why none)"
+            }}"""
 
     try:
         async with httpx.AsyncClient() as client:
