@@ -11,7 +11,7 @@ CREATE TABLE goals (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     title TEXT NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    status TEXT DEFAULT 'active' CHECK (status IN ('active', 'archived')),
+    status TEXT DEFAULT 'backlog' CHECK (status IN ('backlog', 'active', 'archived')),
     source_dump_id UUID REFERENCES dumps(id)
 );
 

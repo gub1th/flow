@@ -165,7 +165,7 @@ async def create_goal(goal: GoalCreate):
             .insert(
                 {
                     "title": goal.title,
-                    "status": "active",
+                    "status": "backlog",
                     "source_dump_id": goal.source_dump_id,
                 }
             )
@@ -181,7 +181,7 @@ async def create_goal(goal: GoalCreate):
 
 
 @app.get("/goals", response_model=List[GoalResponse])
-async def get_goals(status: Optional[str] = "active"):
+async def get_goals(status: Optional[str] = None):
     try:
         query = supabase.table("goals").select("*").order("created_at", desc=True)
         if status:
@@ -192,8 +192,43 @@ async def get_goals(status: Optional[str] = "active"):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.put("/goals/{goal_id}/activate")
+async def activate_goal(goal_id: str):
+    try:
+        result = (
+            supabase.table("goals")
+            .update({"status": "active"})
+            .eq("id", goal_id)
+            .execute()
+        )
+
+        if not result.data:
+            raise HTTPException(status_code=404, detail="Goal not found")
+
+        return result.data[0]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.put("/goals/{goal_id}/archive")
+async def archive_goal(goal_id: str):
+    try:
+        result = (
+            supabase.table("goals")
+            .update({"status": "archived"})
+            .eq("id", goal_id)
+            .execute()
+        )
+
+        if not result.data:
+            raise HTTPException(status_code=404, detail="Goal not found")
+
+        return result.data[0]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8000)
     uvicorn.run(app, host="0.0.0.0", port=8000)
