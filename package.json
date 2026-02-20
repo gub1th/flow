@@ -1,0 +1,11 @@
+{
+  "name": "flow",
+  "version": "1.0.0",
+  "description": "Ultra-Minimal & Immediate goals application",
+  "scripts": {
+    "start": "./start.sh",
+    "dev": "./start.sh"
+  },
+  "keywords": ["goals", "productivity", "ai"],
+  "author": "Flow Team"
+}
