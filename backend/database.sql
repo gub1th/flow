@@ -1,21 +1,21 @@
--- Create dumps table
-CREATE TABLE dumps (
+-- Thought storage (text + embedding only for now)
+CREATE TABLE thoughts (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     text TEXT NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    suggestion_generated BOOLEAN DEFAULT FALSE
+    timestamp TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    embedding vector(1536), -- OpenAI embedding dimension
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Create goals table
-CREATE TABLE goals (
-    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-    title TEXT NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    status TEXT DEFAULT 'backlog' CHECK (status IN ('backlog', 'active', 'archived')),
-    source_dump_id UUID REFERENCES dumps(id)
-);
+-- Enable vector extension for embeddings
+CREATE EXTENSION IF NOT EXISTS vector;
 
 -- Create indexes for better performance
-CREATE INDEX idx_dumps_created_at ON dumps(created_at DESC);
-CREATE INDEX idx_goals_created_at ON goals(created_at DESC);
-CREATE INDEX idx_goals_status ON goals(status);
+CREATE INDEX idx_thoughts_timestamp ON thoughts(timestamp DESC);
+
+-- Create vector index for similarity search (optional, for future optimization)
+-- CREATE INDEX idx_thoughts_embedding ON thoughts USING ivfflat (embedding vector_cosine_ops);
+
+-- Drop old tables if they exist
+DROP TABLE IF EXISTS dumps CASCADE;
+DROP TABLE IF EXISTS goals CASCADE;
